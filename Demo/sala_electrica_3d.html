@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { margin: 0; background: #0b1120; overflow: hidden; font-family: system-ui, sans-serif; color: #e2e8f0; }
+    #hud {
+      position: absolute; top: 14px; left: 14px; background: rgba(15,23,42,0.88);
+      padding: 12px 16px; border-radius: 10px; border: 1px solid #334155; z-index: 10;
+    }
+    #fase-txt { font-size: 13px; color: #38bdf8; font-weight: 600; margin-top: 4px; }
+    .btns { display: flex; gap: 8px; margin-top: 10px; }
+    button {
+      background: #0284c7; color: white; border: none; padding: 6px 12px;
+      border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px;
+    }
+    button:hover { background: #0369a1; }
+    #btn-rec { background: #dc2626; }
+    #btn-rec:hover { background: #b91c1c; }
+    #btn-rec.grabando { background: #f59e0b; color: #0f172a; }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div style="font-weight:700;">⚡ Sala Eléctrica 3D — Multi-Agent CAD</div>
+    <div id="fase-txt">Iniciando montaje...</div>
+    <div class="btns">
+      <button onclick="reiniciar()">↻ Repetir (25s)</button>
+      <button id="btn-rec" onclick="grabarVideo()">🔴 Grabar Video (25s)</button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script>
+    const elementos = [{"nombre": "Skid Estructural", "fase": 1, "tipo": "skid", "x": 0.0, "y": 0.15, "z": 0.0, "largo": 16.4, "alto": 0.3, "ancho": 6.4, "color": "#334155"}, {"nombre": "VFD MT-01", "fase": 2, "tipo": "equipo", "x": -5.0, "y": 1.25, "z": -1.8, "largo": 2.2, "alto": 2.2, "ancho": 1.0, "color": "#dc2626"}, {"nombre": "VFD MT-02", "fase": 2, "tipo": "equipo", "x": -2.5, "y": 1.25, "z": -1.8, "largo": 2.2, "alto": 2.2, "ancho": 1.0, "color": "#dc2626"}, {"nombre": "Switchgear MCC MT", "fase": 2, "tipo": "equipo", "x": 2.0, "y": 1.25, "z": -1.8, "largo": 3.5, "alto": 2.2, "ancho": 1.0, "color": "#dc2626"}, {"nombre": "Tablero BT-01", "fase": 2, "tipo": "equipo", "x": -4.0, "y": 1.1, "z": 1.8, "largo": 2.0, "alto": 2.0, "ancho": 0.8, "color": "#2563eb"}, {"nombre": "Tablero BT-02", "fase": 2, "tipo": "equipo", "x": -1.5, "y": 1.1, "z": 1.8, "largo": 2.0, "alto": 2.0, "ancho": 0.8, "color": "#2563eb"}, {"nombre": "UPS con Baterias", "fase": 2, "tipo": "equipo", "x": 1.5, "y": 1.1, "z": 1.8, "largo": 2.2, "alto": 2.0, "ancho": 0.8, "color": "#2563eb"}, {"nombre": "Tablero Servicios Auxiliares", "fase": 2, "tipo": "equipo", "x": 4.5, "y": 1.1, "z": 1.8, "largo": 1.5, "alto": 2.0, "ancho": 0.8, "color": "#2563eb"}, {"nombre": "Bandeja Portacables Norte", "fase": 3, "tipo": "bandeja", "x": 0.0, "y": 3.1, "z": -1.8, "largo": 15.0, "alto": 0.15, "ancho": 0.6, "color": "#94a3b8"}, {"nombre": "Bandeja Portacables Sur", "fase": 3, "tipo": "bandeja", "x": 0.0, "y": 3.1, "z": 1.8, "largo": 15.0, "alto": 0.15, "ancho": 0.6, "color": "#94a3b8"}, {"nombre": "Cruce Transversal 1", "fase": 3, "tipo": "bandeja", "x": -3.0, "y": 3.1, "z": 0.0, "largo": 0.6, "alto": 0.15, "ancho": 4.2, "color": "#94a3b8"}, {"nombre": "Cruce Transversal 2", "fase": 3, "tipo": "bandeja", "x": 3.0, "y": 3.1, "z": 0.0, "largo": 0.6, "alto": 0.15, "ancho": 4.2, "color": "#94a3b8"}, {"nombre": "Conduit Bajada VFD1", "fase": 3, "tipo": "conduit", "x": -5.0, "y": 2.5, "z": -1.8, "largo": 0.1, "alto": 1.0, "ancho": 0.1, "color": "#64748b"}, {"nombre": "Conduit Bajada VFD2", "fase": 3, "tipo": "conduit", "x": -2.5, "y": 2.5, "z": -1.8, "largo": 0.1, "alto": 1.0, "ancho": 0.1, "color": "#64748b"}, {"nombre": "Conduit Bajada Switchgear", "fase": 3, "tipo": "conduit", "x": 2.0, "y": 2.5, "z": -1.8, "largo": 0.1, "alto": 1.0, "ancho": 0.1, "color": "#64748b"}, {"nombre": "Conduit Bajada BT1", "fase": 3, "tipo": "conduit", "x": -4.0, "y": 2.4, "z": 1.8, "largo": 0.1, "alto": 1.0, "ancho": 0.1, "color": "#64748b"}, {"nombre": "Conduit Bajada UPS", "fase": 3, "tipo": "conduit", "x": 1.5, "y": 2.4, "z": 1.8, "largo": 0.1, "alto": 1.0, "ancho": 0.1, "color": "#64748b"}, {"nombre": "Conduit Bajada ServAux", "fase": 3, "tipo": "conduit", "x": 4.5, "y": 2.4, "z": 1.8, "largo": 0.1, "alto": 1.0, "ancho": 0.1, "color": "#64748b"}, {"nombre": "Luminaria LED-1", "fase": 3, "tipo": "luminaria", "x": -6.0, "y": 3.55, "z": 0.0, "largo": 1.2, "alto": 0.1, "ancho": 0.2, "color": "#fef08a"}, {"nombre": "Luminaria LED-2", "fase": 3, "tipo": "luminaria", "x": -3.0, "y": 3.55, "z": 0.0, "largo": 1.2, "alto": 0.1, "ancho": 0.2, "color": "#fef08a"}, {"nombre": "Luminaria LED-3", "fase": 3, "tipo": "luminaria", "x": 0.0, "y": 3.55, "z": 0.0, "largo": 1.2, "alto": 0.1, "ancho": 0.2, "color": "#fef08a"}, {"nombre": "Luminaria LED-4", "fase": 3, "tipo": "luminaria", "x": 3.0, "y": 3.55, "z": 0.0, "largo": 1.2, "alto": 0.1, "ancho": 0.2, "color": "#fef08a"}, {"nombre": "Luminaria LED-5", "fase": 3, "tipo": "luminaria", "x": 6.0, "y": 3.55, "z": 0.0, "largo": 1.2, "alto": 0.1, "ancho": 0.2, "color": "#fef08a"}, {"nombre": "HVAC Exterior 1", "fase": 4, "tipo": "hvac", "x": -5.0, "y": 2.0, "z": -3.1, "largo": 1.2, "alto": 1.5, "ancho": 0.6, "color": "#0ea5e9"}, {"nombre": "HVAC Exterior 2", "fase": 4, "tipo": "hvac", "x": 5.0, "y": 2.0, "z": -3.1, "largo": 1.2, "alto": 1.5, "ancho": 0.6, "color": "#0ea5e9"}, {"nombre": "HVAC Exterior 3", "fase": 4, "tipo": "hvac", "x": -5.0, "y": 2.0, "z": 3.1, "largo": 1.2, "alto": 1.5, "ancho": 0.6, "color": "#0ea5e9"}, {"nombre": "HVAC Exterior 4", "fase": 4, "tipo": "hvac", "x": 5.0, "y": 2.0, "z": 3.1, "largo": 1.2, "alto": 1.5, "ancho": 0.6, "color": "#0ea5e9"}, {"nombre": "Muro Norte", "fase": 5, "tipo": "muro", "x": 0.0, "y": 1.9, "z": -3.0, "largo": 16.0, "alto": 3.8, "ancho": 0.2, "color": "#cbd5e1"}, {"nombre": "Muro Sur", "fase": 5, "tipo": "muro", "x": 0.0, "y": 1.9, "z": 3.0, "largo": 16.0, "alto": 3.8, "ancho": 0.2, "color": "#cbd5e1"}, {"nombre": "Muro Este", "fase": 5, "tipo": "muro", "x": 8.0, "y": 1.9, "z": 0.0, "largo": 0.2, "alto": 3.8, "ancho": 6.0, "color": "#cbd5e1"}, {"nombre": "Muro Oeste", "fase": 5, "tipo": "muro", "x": -8.0, "y": 1.9, "z": 0.0, "largo": 0.2, "alto": 3.8, "ancho": 6.0, "color": "#cbd5e1"}];
+    const salaDims = {"largo": 16.0, "ancho": 6.0, "alto": 3.8};
+    const ELEV = 1.6; // Altura sobre pilotes (m)
+
+    const nombresFase = {
+      0: "Fase 0: Pilotes y Escalera de Acceso",
+      1: "Fase 1: Skid Estructural",
+      2: "Fase 2: Equipos MT / VFD / BT",
+      3: "Fase 3: Bandejas, Conduits e Iluminación",
+      4: "Fase 4: Sistema HVAC",
+      5: "Fase 5: Carcasa, Techo a Dos Aguas y Puertas"
+    };
+
+    const W = window.innerWidth;
+    const H = 580;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+    const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 160);
+    camera.position.set(18, 12, 18);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(W, H);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const recCanvas = document.createElement("canvas");
+    recCanvas.width = W;
+    recCanvas.height = H;
+    const recCtx = recCanvas.getContext("2d");
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, ELEV + 1.6, 0);
+    controls.autoRotate = false;
+    controls.autoRotateSpeed = 0.9;
+
+    const piso = new THREE.Mesh(
+      new THREE.PlaneGeometry(70, 70),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.92 })
+    );
+    piso.rotation.x = -Math.PI / 2;
+    piso.receiveShadow = true;
+    scene.add(piso);
+    scene.add(new THREE.GridHelper(44, 44, 0x1e293b, 0x1e293b));
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.30));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.72);
+    dirLight.position.set(18, 28, 20);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.left = -20; dirLight.shadow.camera.right = 20;
+    dirLight.shadow.camera.top = 20; dirLight.shadow.camera.bottom = -20;
+    scene.add(dirLight);
+
+    function crearTexturaCorrugada() {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 64;
+      const ctx = c.getContext("2d");
+      for (let x = 0; x < 256; x += 16) {
+        const grad = ctx.createLinearGradient(x, 0, x + 16, 0);
+        grad.addColorStop(0.0, "#64748b");
+        grad.addColorStop(0.35, "#cbd5e1");
+        grad.addColorStop(0.65, "#94a3b8");
+        grad.addColorStop(1.0, "#475569");
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, 0, 16, 64);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 1);
+      return tex;
+    }
+    const texCorrugada = crearTexturaCorrugada();
+
+    const flujosFrios = [];
+    const flujosCalientes = [];
+
+    function estaEnMuroX(el) {
+      const ratioX = Math.abs(el.x) / (salaDims.largo / 2);
+      const ratioZ = Math.abs(el.z) / (salaDims.ancho / 2);
+      return ratioX >= ratioZ;
+    }
+
+    // --- FASE 0: PILOTES + PLATAFORMA ARRIOSTRADA + ESCALERA CON ZANCAS ---
+    function crearPilotesYAccesos() {
+      const grupo = new THREE.Group();
+      const matConcreto = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 });
+      const matAcero = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.4 });
+      const matPeldano = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.5 });
+      const matAmarillo = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.25, roughness: 0.4 });
+
+      // 1. Pilotes de concreto + zapatas bajo el skid
+      const colsX = 5;
+      const filasZ = [-salaDims.ancho / 2 + 0.5, salaDims.ancho / 2 - 0.5];
+      for (let i = 0; i < colsX; i++) {
+        const px = -salaDims.largo / 2 + 0.8 + (i / (colsX - 1)) * (salaDims.largo - 1.6);
+        for (const pz of filasZ) {
+          const pilote = new THREE.Mesh(new THREE.BoxGeometry(0.55, ELEV, 0.55), matConcreto);
+          pilote.position.set(px, ELEV / 2, pz);
+          pilote.castShadow = true; pilote.receiveShadow = true;
+          grupo.add(pilote);
+
+          const zapata = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.95), matConcreto);
+          zapata.position.set(px, 0.11, pz);
+          grupo.add(zapata);
+        }
+      }
+
+      // Bandejas/vigas longitudinales bajo la sala
+      for (const hBeam of [0.55, 1.05]) {
+        const viga = new THREE.Mesh(new THREE.BoxGeometry(salaDims.largo - 1.2, 0.12, 0.12), matAcero);
+        viga.position.set(0, hBeam, salaDims.ancho / 2 - 0.5);
+        grupo.add(viga);
+      }
+
+      // 2. Plataforma de acceso en +X (conectada directo a la puerta de personal)
+      const platW = 2.0, platD = 2.6;
+      const platX = salaDims.largo / 2 + platW / 2;
+      const plataforma = new THREE.Mesh(new THREE.BoxGeometry(platW, 0.14, platD), matAcero);
+      plataforma.position.set(platX, ELEV, 0);
+      plataforma.castShadow = true; plataforma.receiveShadow = true;
+      grupo.add(plataforma);
+
+      // 4 columnas de acero con zapatas y arriostramiento en X
+      const xs = [platX - platW / 2 + 0.1, platX + platW / 2 - 0.1];
+      const zs = [-platD / 2 + 0.1, platD / 2 - 0.1];
+      for (const sx of xs) {
+        for (const sz of zs) {
+          const pata = new THREE.Mesh(new THREE.BoxGeometry(0.14, ELEV, 0.14), matAcero);
+          pata.position.set(sx, ELEV / 2, sz);
+          pata.castShadow = true;
+          grupo.add(pata);
+          const baseP = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.35), matConcreto);
+          baseP.position.set(sx, 0.06, sz);
+          grupo.add(baseP);
+        }
+      }
+      // Arriostramientos diagonales en la cara exterior (+X) de la plataforma
+      const diagLen = Math.hypot(platD - 0.2, ELEV - 0.2);
+      const diagAng = Math.atan2(ELEV - 0.2, platD - 0.2);
+      for (const signo of [-1, 1]) {
+        const diag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, diagLen), matAcero);
+        diag.position.set(xs[1], ELEV / 2, 0);
+        diag.rotation.x = signo * diagAng;
+        grupo.add(diag);
+      }
+
+      // Barandas amarillas de la plataforma (con abertura para bajar por la escalera en +Z)
+      const hBar = 1.05;
+      const postes = [
+        [platX + platW/2, -platD/2], [platX + platW/2, 0], [platX + platW/2, platD/2],
+        [platX - platW/2, -platD/2], [platX, -platD/2]
+      ];
+      postes.forEach(([bx, bz]) => {
+        const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, hBar, 8), matAmarillo);
+        poste.position.set(bx, ELEV + hBar / 2, bz);
+        grupo.add(poste);
+      });
+      for (const alt of [0.52, hBar]) {
+        const rFront = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, platD), matAmarillo);
+        rFront.position.set(platX + platW/2, ELEV + alt, 0);
+        grupo.add(rFront);
+        const rSide = new THREE.Mesh(new THREE.BoxGeometry(platW, 0.05, 0.05), matAmarillo);
+        rSide.position.set(platX, ELEV + alt, -platD/2);
+        grupo.add(rSide);
+      }
+
+      // 3. Escalera con ZANCAS (vigas laterales inclinadas) apoyadas desde la plataforma hasta el suelo
+      const numPeldanos = 8;
+      const pasoZ = 0.30;
+      const largoRun = numPeldanos * pasoZ;
+      const anchoEsc = 1.15;
+      const zInicio = platD / 2;
+      const zFin = zInicio + largoRun;
+      const largoZanca = Math.hypot(ELEV, largoRun);
+      const angEsc = Math.atan2(ELEV, largoRun);
+
+      // Dos zancas laterales de acero (sostienen todos los peldaños)
+      for (const lado of [-anchoEsc / 2, anchoEsc / 2]) {
+        const zanca = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, largoZanca), matAcero);
+        zanca.position.set(platX + lado, ELEV / 2, (zInicio + zFin) / 2);
+        zanca.rotation.x = angEsc;
+        zanca.castShadow = true;
+        grupo.add(zanca);
+
+        // Pasamanos superior e intermedio amarillos
+        for (const altH of [0.55, 1.0]) {
+          const pasamano = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, largoZanca), matAmarillo);
+          pasamano.position.set(platX + lado, ELEV / 2 + altH, (zInicio + zFin) / 2);
+          pasamano.rotation.x = angEsc;
+          grupo.add(pasamano);
+        }
+
+        // Postes verticales conectando la zanca con el pasamanos
+        for (const frac of [0.0, 0.5, 1.0]) {
+          const pz = zInicio + frac * largoRun;
+          const py = ELEV * (1 - frac);
+          const posteEsc = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.0, 8), matAmarillo);
+          posteEsc.position.set(platX + lado, py + 0.5, pz);
+          grupo.add(posteEsc);
+        }
+      }
+
+      // Peldaños apoyados sobre las zancas
+      for (let s = 1; s <= numPeldanos; s++) {
+        const yEsc = ELEV * (1 - s / numPeldanos) + 0.04;
+        const zEsc = zInicio + (s - 0.5) * pasoZ;
+        const peldano = new THREE.Mesh(new THREE.BoxGeometry(anchoEsc - 0.06, 0.05, 0.26), matPeldano);
+        peldano.position.set(platX, yEsc, zEsc);
+        peldano.castShadow = true;
+        grupo.add(peldano);
+      }
+
+      grupo.scale.set(0.001, 0.001, 0.001);
+      grupo.visible = false;
+      grupo.userData = { el: { nombre: "Pilotes, Plataforma y Escalera con Zancas", fase: 0, tipo: "pilotes" } };
+      return grupo;
+    }
+
+    // --- TECHO A DOS AGUAS + PUERTAS GARANTIZADAS (FASE 5) ---
+    function crearTechoDosAguas() {
+      const grupo = new THREE.Group();
+      const Hpico = 0.75; // Altura de la cumbrera
+      const halfW = salaDims.ancho / 2 + 0.15;
+      const largoT = salaDims.largo + 0.25;
+      const anchoFaldon = Math.hypot(halfW, Hpico);
+      const angTecho = Math.atan2(Hpico, halfW);
+
+      const matTecho = new THREE.MeshStandardMaterial({
+        map: texCorrugada, color: 0xcbd5e1, metalness: 0.45, roughness: 0.4,
+        transparent: true, opacity: 0.28, side: THREE.DoubleSide
+      });
+      const matBorde = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.6 });
+
+      // Dos faldones inclinados (-Z y +Z)
+      for (const lado of [-1, 1]) {
+        const geoF = new THREE.BoxGeometry(largoT, 0.08, anchoFaldon);
+        const faldon = new THREE.Mesh(geoF, matTecho);
+        faldon.position.set(0, Hpico / 2, lado * (halfW / 2));
+        faldon.rotation.x = lado * angTecho;
+        grupo.add(faldon);
+
+        const bordes = new THREE.LineSegments(new THREE.EdgesGeometry(geoF), matBorde);
+        bordes.position.copy(faldon.position);
+        bordes.rotation.copy(faldon.rotation);
+        grupo.add(bordes);
+      }
+
+      // Cumbrera metálica superior
+      const cumbrera = new THREE.Mesh(
+        new THREE.BoxGeometry(largoT, 0.10, 0.20),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 })
+      );
+      cumbrera.position.set(0, Hpico + 0.02, 0);
+      grupo.add(cumbrera);
+
+      // Tímpanos triangulares en los extremos (+X y -X)
+      const shape = new THREE.Shape();
+      shape.moveTo(-halfW, 0);
+      shape.lineTo(halfW, 0);
+      shape.lineTo(0, Hpico);
+      shape.closePath();
+      const geoTri = new THREE.ShapeGeometry(shape);
+      for (const ladoX of [-1, 1]) {
+        const timpano = new THREE.Mesh(geoTri, matTecho);
+        timpano.rotation.y = Math.PI / 2;
+        timpano.position.set(ladoX * (salaDims.largo / 2), 0, 0);
+        grupo.add(timpano);
+      }
+
+      grupo.position.set(0, ELEV + salaDims.alto, 0);
+      grupo.scale.set(0.001, 0.001, 0.001);
+      grupo.visible = false;
+      grupo.userData = { el: { nombre: "Techo Metálico a Dos Aguas", fase: 5, tipo: "techo" } };
+      return grupo;
+    }
+
+    function crearPuertaEstructural(esDoble, posX) {
+      const grupo = new THREE.Group();
+      const esp = 0.18;
+      const Dp = esDoble ? 2.4 : 1.05;
+      const Hp = esDoble ? 2.6 : 2.15;
+
+      const marco = new THREE.Mesh(
+        new THREE.BoxGeometry(esp + 0.08, Hp + 0.1, Dp + 0.12),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.45 })
+      );
+      grupo.add(marco);
+
+      const hoja = new THREE.Mesh(
+        new THREE.BoxGeometry(esp + 0.02, Hp, Dp),
+        new THREE.MeshStandardMaterial({
+          color: esDoble ? 0xeab308 : 0x64748b,
+          metalness: 0.35, roughness: 0.4
+        })
+      );
+      hoja.castShadow = true;
+      grupo.add(hoja);
+
+      // Visera metálica superior sobre la puerta
+      const dirExt = posX >= 0 ? 1 : -1;
+      const visera = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.06, Dp + 0.25),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6 })
+      );
+      visera.position.set(dirExt * 0.25, Hp / 2 + 0.08, 0);
+      grupo.add(visera);
+
+      // Foco exterior sobre la puerta
+      const foco = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.10, 0.22),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 2.0 })
+      );
+      foco.position.set(dirExt * 0.18, Hp / 2 + 0.25, 0);
+      grupo.add(foco);
+
+      if (esDoble) {
+        const division = new THREE.Mesh(
+          new THREE.BoxGeometry(esp + 0.06, Hp * 0.98, 0.04),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a })
+        );
+        grupo.add(division);
+      } else {
+        const visor = new THREE.Mesh(
+          new THREE.BoxGeometry(esp + 0.06, 0.48, 0.36),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+        );
+        visor.position.y = Hp * 0.24;
+        grupo.add(visor);
+
+        const barra = new THREE.Mesh(
+          new THREE.BoxGeometry(esp + 0.10, 0.06, 0.72),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.5 })
+        );
+        barra.position.y = -0.05;
+        grupo.add(barra);
+      }
+
+      grupo.position.set(posX, ELEV + 0.3 + Hp / 2, 0);
+      grupo.scale.set(0.001, 0.001, 0.001);
+      grupo.visible = false;
+      grupo.userData = {
+        el: {
+          nombre: esDoble ? "Portón Doble de Ingreso de Equipos" : "Puerta de Ingreso de Personal (Acceso Escalera)",
+          fase: 5,
+          tipo: esDoble ? "puerta_equipos" : "puerta_personal"
+        }
+      };
+      return grupo;
+    }
+
+    function crearFlujoFrio(el) {
+      const cantidad = 160;
+      const posiciones = new Float32Array(cantidad * 3);
+      const colores = new Float32Array(cantidad * 3);
+      const velocidades = [];
+
+      const enX = estaEnMuroX(el);
+      const dirX = enX ? (el.x >= 0 ? -1 : 1) : 0;
+      const dirZ = !enX ? (el.z >= 0 ? -1 : 1) : 0;
+      const inicioX = el.x + dirX * (el.largo / 2 + 0.05);
+      const inicioZ = el.z + dirZ * (el.ancho / 2 + 0.05);
+      const alcance = enX ? salaDims.largo * 0.45 : salaDims.ancho * 0.78;
+      const baseY = el.y + ELEV;
+
+      for (let i = 0; i < cantidad; i++) {
+        const prog = Math.random();
+        posiciones[i * 3]     = inicioX + dirX * (prog * alcance) + (dirX === 0 ? (Math.random() - 0.5) * el.largo * 0.85 : 0);
+        posiciones[i * 3 + 1] = baseY + el.alto * 0.22 + (Math.random() - 0.5) * 0.55 - prog * 0.65;
+        posiciones[i * 3 + 2] = inicioZ + dirZ * (prog * alcance) + (dirZ === 0 ? (Math.random() - 0.5) * el.ancho * 0.85 : 0);
+        colores[i * 3] = 0.15; colores[i * 3 + 1] = 0.78; colores[i * 3 + 2] = 1.0;
+        velocidades.push(0.035 + Math.random() * 0.035);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
+      geo.setAttribute("color", new THREE.BufferAttribute(colores, 3));
+      const mat = new THREE.PointsMaterial({
+        size: 0.12, vertexColors: true, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+
+      const puntos = new THREE.Points(geo, mat);
+      puntos.visible = false;
+      scene.add(puntos);
+      flujosFrios.push({ puntos, velocidades, dirX, dirZ, inicioX, inicioZ, alcance, baseY, el });
+      return puntos;
+    }
+
+    function crearFlujoCalor(el) {
+      const esVFD = /vfd|variador/i.test(el.nombre);
+      const cantidad = esVFD ? 95 : 40;
+      const posiciones = new Float32Array(cantidad * 3);
+      const colores = new Float32Array(cantidad * 3);
+      const velocidades = [];
+      const baseY = el.y + ELEV + el.alto / 2 + 0.05;
+
+      for (let i = 0; i < cantidad; i++) {
+        posiciones[i * 3]     = el.x + (Math.random() - 0.5) * el.largo * 0.8;
+        posiciones[i * 3 + 1] = baseY + Math.random() * 1.1;
+        posiciones[i * 3 + 2] = el.z + (Math.random() - 0.5) * el.ancho * 0.8;
+        colores[i * 3] = 1.0; colores[i * 3 + 1] = 0.25; colores[i * 3 + 2] = 0.05;
+        velocidades.push(0.012 + Math.random() * 0.014);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(posiciones, 3));
+      geo.setAttribute("color", new THREE.BufferAttribute(colores, 3));
+      const mat = new THREE.PointsMaterial({
+        size: esVFD ? 0.13 : 0.09, vertexColors: true, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+
+      const puntos = new THREE.Points(geo, mat);
+      puntos.visible = false;
+      scene.add(puntos);
+      flujosCalientes.push({ puntos, velocidades, baseY, el, esVFD });
+      return puntos;
+    }
+
+    function crearPrefab(el) {
+      const grupo = new THREE.Group();
+
+      if (el.tipo === "equipo") {
+        const frenteZ = el.z <= 0 ? (el.ancho / 2 + 0.015) : -(el.ancho / 2 + 0.015);
+        const dirFrente = el.z <= 0 ? 1 : -1;
+
+        const cuerpo = new THREE.Mesh(
+          new THREE.BoxGeometry(el.largo, el.alto, el.ancho),
+          new THREE.MeshStandardMaterial({ color: el.color, metalness: 0.35, roughness: 0.45 })
+        );
+        cuerpo.castShadow = true; cuerpo.receiveShadow = true;
+        grupo.add(cuerpo);
+
+        const zocalo = new THREE.Mesh(
+          new THREE.BoxGeometry(el.largo * 1.01, Math.min(0.14, el.alto * 0.1), el.ancho * 1.01),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.6 })
+        );
+        zocalo.position.y = -el.alto / 2 + Math.min(0.07, el.alto * 0.05);
+        grupo.add(zocalo);
+
+        const puerta = new THREE.Mesh(
+          new THREE.BoxGeometry(el.largo * 0.86, el.alto * 0.78, 0.02),
+          new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.5 })
+        );
+        puerta.position.set(0, 0.03, frenteZ);
+        grupo.add(puerta);
+
+        const manija = new THREE.Mesh(
+          new THREE.BoxGeometry(0.04, 0.18, 0.04),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 })
+        );
+        manija.position.set(el.largo * 0.32, 0, frenteZ + dirFrente * 0.02);
+        grupo.add(manija);
+
+        if (/vfd|variador/i.test(el.nombre)) {
+          const extractor = new THREE.Mesh(
+            new THREE.BoxGeometry(el.largo * 0.65, 0.25, el.ancho * 0.65),
+            new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 })
+          );
+          extractor.position.y = el.alto / 2 + 0.125;
+          grupo.add(extractor);
+        }
+
+        const ledVerde = new THREE.Mesh(
+          new THREE.SphereGeometry(0.03, 10, 10),
+          new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.5 })
+        );
+        ledVerde.position.set(-el.largo * 0.28, el.alto * 0.32, frenteZ + dirFrente * 0.015);
+        grupo.add(ledVerde);
+
+        const ledAmbar = new THREE.Mesh(
+          new THREE.SphereGeometry(0.03, 10, 10),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 1.2 })
+        );
+        ledAmbar.position.set(-el.largo * 0.18, el.alto * 0.32, frenteZ + dirFrente * 0.015);
+        grupo.add(ledAmbar);
+
+        grupo.userData.calor = crearFlujoCalor(el);
+
+      } else if (el.tipo === "bandeja") {
+        const matMetal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 });
+        const matCable = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+        const enX = el.largo >= el.ancho;
+        const largoTray = enX ? el.largo : el.ancho;
+        const anchoTray = Math.max(0.25, enX ? el.ancho : el.largo);
+        const altoRiel = Math.max(0.08, el.alto);
+
+        for (const lado of [-1, 1]) {
+          const riel = new THREE.Mesh(
+            enX ? new THREE.BoxGeometry(largoTray, altoRiel, 0.03) : new THREE.BoxGeometry(0.03, altoRiel, largoTray),
+            matMetal
+          );
+          if (enX) riel.position.z = lado * (anchoTray / 2);
+          else riel.position.x = lado * (anchoTray / 2);
+          grupo.add(riel);
+        }
+
+        const numPeldanos = Math.max(3, Math.floor(largoTray / 0.45));
+        for (let i = 0; i <= numPeldanos; i++) {
+          const offset = -largoTray / 2 + (i / numPeldanos) * largoTray;
+          const peldano = new THREE.Mesh(
+            enX ? new THREE.BoxGeometry(0.03, 0.02, anchoTray) : new THREE.BoxGeometry(anchoTray, 0.02, 0.03),
+            matMetal
+          );
+          peldano.position.y = -altoRiel / 2 + 0.01;
+          if (enX) peldano.position.x = offset;
+          else peldano.position.z = offset;
+          grupo.add(peldano);
+        }
+
+        const cables = new THREE.Mesh(
+          enX ? new THREE.BoxGeometry(largoTray * 0.98, 0.04, anchoTray * 0.65) : new THREE.BoxGeometry(anchoTray * 0.65, 0.04, largoTray * 0.98),
+          matCable
+        );
+        cables.position.y = -altoRiel / 2 + 0.04;
+        grupo.add(cables);
+
+      } else if (el.tipo === "conduit") {
+        const dims = [el.largo, el.alto, el.ancho];
+        const maxDim = Math.max(...dims);
+        const radio = Math.max(0.03, Math.min(0.06, Math.min(...dims) / 2));
+        const tubo = new THREE.Mesh(
+          new THREE.CylinderGeometry(radio, radio, maxDim, 14),
+          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 })
+        );
+        if (el.largo === maxDim) tubo.rotation.z = Math.PI / 2;
+        else if (el.ancho === maxDim) tubo.rotation.x = Math.PI / 2;
+        tubo.castShadow = true;
+        grupo.add(tubo);
+
+      } else if (el.tipo === "luminaria") {
+        const carcasa = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.max(1.0, el.largo), 0.09, Math.max(0.22, el.ancho)),
+          new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 })
+        );
+        grupo.add(carcasa);
+
+        const difusor = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.max(0.95, el.largo * 0.94), 0.04, Math.max(0.18, el.ancho * 0.85)),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 3.0 })
+        );
+        difusor.position.y = -0.05;
+        grupo.add(difusor);
+
+        const haz = new THREE.Mesh(
+          new THREE.ConeGeometry(1.1, 2.2, 16, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })
+        );
+        haz.position.y = -1.15;
+        grupo.add(haz);
+
+        const luzReal = new THREE.PointLight(0xe0f2fe, 0, 10, 1.5);
+        luzReal.position.set(0, -0.35, 0);
+        grupo.add(luzReal);
+        grupo.userData.luz = luzReal;
+
+      } else if (el.tipo === "hvac") {
+        const caja = new THREE.Mesh(
+          new THREE.BoxGeometry(el.largo, el.alto, el.ancho),
+          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.35, roughness: 0.45 })
+        );
+        caja.castShadow = true; caja.receiveShadow = true;
+        grupo.add(caja);
+
+        const visera = new THREE.Mesh(
+          new THREE.BoxGeometry(el.largo * 1.08, 0.06, el.ancho * 1.06),
+          new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5, roughness: 0.4 })
+        );
+        visera.position.y = el.alto / 2 + 0.03;
+        grupo.add(visera);
+
+        const matRejilla = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.5 });
+        const enX = estaEnMuroX(el);
+        for (let r = -3; r <= 3; r++) {
+          if (r === 0) continue;
+          const lama = enX
+            ? new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, el.ancho * 0.76), matRejilla)
+            : new THREE.Mesh(new THREE.BoxGeometry(el.largo * 0.76, 0.04, 0.03), matRejilla);
+          if (enX) lama.position.set(el.x >= 0 ? el.largo / 2 + 0.015 : -el.largo / 2 - 0.015, r * (el.alto * 0.1), 0);
+          else lama.position.set(0, r * (el.alto * 0.1), el.z >= 0 ? el.ancho / 2 + 0.015 : -el.ancho / 2 - 0.015);
+          grupo.add(lama);
+        }
+
+        grupo.userData.flujo = crearFlujoFrio(el);
+
+      } else if (el.tipo === "muro") {
+        const geo = new THREE.BoxGeometry(el.largo, el.alto, el.ancho);
+        const panel = new THREE.Mesh(
+          geo,
+          new THREE.MeshStandardMaterial({
+            map: texCorrugada, bumpMap: texCorrugada, bumpScale: 0.08,
+            color: 0xcbd5e1, metalness: 0.45, roughness: 0.4, transparent: true, opacity: 0.24
+          })
+        );
+        const bordes = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo),
+          new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.45 })
+        );
+        grupo.add(panel);
+        grupo.add(bordes);
+
+      } else {
+        const geo = new THREE.BoxGeometry(el.largo, el.alto, el.ancho);
+        const base = new THREE.Mesh(
+          geo,
+          new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.5 })
+        );
+        base.receiveShadow = true; base.castShadow = true;
+        const bordes = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo),
+          new THREE.LineBasicMaterial({ color: 0xfacc15 })
+        );
+        grupo.add(base);
+        grupo.add(bordes);
+      }
+
+      grupo.position.set(el.x, el.y + ELEV, el.z);
+      grupo.scale.set(0.001, 0.001, 0.001);
+      grupo.visible = false;
+      grupo.userData.el = el;
+      return grupo;
+    }
+
+    // Secuencia completa: Fase 0 (Pilotes/Escalera) -> Elementos -> Techo a dos aguas -> Puertas alineadas
+    const pilotesMesh = crearPilotesYAccesos();
+    const techoMesh = crearTechoDosAguas();
+    const puertaPersonalMesh = crearPuertaEstructural(false, salaDims.largo / 2);
+    const puertaEquiposMesh = crearPuertaEstructural(true, -salaDims.largo / 2);
+
+    scene.add(pilotesMesh, techoMesh, puertaPersonalMesh, puertaEquiposMesh);
+
+    const meshes = [
+      pilotesMesh,
+      ...elementos.map(el => { const m = crearPrefab(el); scene.add(m); return m; }),
+      techoMesh,
+      puertaPersonalMesh,
+      puertaEquiposMesh
+    ];
+
+    const DURACION_MONTAJE = 20.0;
+    const DURACION_TOTAL = 25.0;
+    let tiempoInicio = performance.now();
+    let textoActual = "Iniciando montaje...";
+    let nivelEnfriamiento = 0.0;
+    let mediaRecorder = null;
+    let chunks = [];
+    let grabando = false;
+
+    function reiniciar() {
+      tiempoInicio = performance.now();
+      nivelEnfriamiento = 0.0;
+      meshes.forEach(m => {
+        m.scale.set(0.001, 0.001, 0.001);
+        m.visible = false;
+        if (m.userData.flujo) m.userData.flujo.visible = false;
+        if (m.userData.calor) m.userData.calor.visible = false;
+        if (m.userData.luz) m.userData.luz.intensity = 0;
+      });
+    }
+
+    function grabarVideo() {
+      if (grabando) return;
+      const btn = document.getElementById("btn-rec");
+      btn.innerText = "⏺ Grabando (25s)...";
+      btn.classList.add("grabando");
+
+      reiniciar();
+      controls.autoRotate = true;
+      chunks = [];
+
+      const stream = recCanvas.captureStream(30);
+      const soportaMp4 = MediaRecorder.isTypeSupported("video/mp4;codecs=avc1");
+      const mime = soportaMp4 ? "video/mp4;codecs=avc1" : "video/webm";
+      const ext = soportaMp4 ? "mp4" : "webm";
+
+      mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4500000 });
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(chunks, { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `sala_electrica_25s.${ext}`;
+        a.click();
+        btn.innerText = "🔴 Grabar Video (25s)";
+        btn.classList.remove("grabando");
+        controls.autoRotate = false;
+        grabando = false;
+      };
+
+      mediaRecorder.start();
+      grabando = true;
+    }
+
+    function dibujarOverlayEnVideo(progresoTotal) {
+      recCtx.drawImage(renderer.domElement, 0, 0, W, H);
+
+      const boxW = Math.min(540, W - 36);
+      const boxH = 74;
+      recCtx.fillStyle = "rgba(15, 23, 42, 0.86)";
+      recCtx.strokeStyle = "#334155";
+      recCtx.lineWidth = 1.5;
+      recCtx.beginPath();
+      recCtx.roundRect(16, 16, boxW, boxH, 10);
+      recCtx.fill();
+      recCtx.stroke();
+
+      recCtx.fillStyle = "#f8fafc";
+      recCtx.font = "bold 15px system-ui, sans-serif";
+      recCtx.fillText("⚡ Sala Eléctrica 3D — Multi-Agent CAD", 30, 41);
+
+      recCtx.fillStyle = "#38bdf8";
+      recCtx.font = "600 13px system-ui, sans-serif";
+      recCtx.fillText(textoActual, 30, 64);
+
+      recCtx.fillStyle = "rgba(30, 41, 59, 0.8)";
+      recCtx.fillRect(0, H - 6, W, 6);
+      recCtx.fillStyle = "#38bdf8";
+      recCtx.fillRect(0, H - 6, W * Math.min(1, progresoTotal), 6);
+    }
+
+    function actualizarParticulas() {
+      const hvacActivos = flujosFrios.filter(f => f.puntos.visible).length;
+      const objetivoFrio = flujosFrios.length > 0 ? hvacActivos / flujosFrios.length : 0;
+      nivelEnfriamiento += (objetivoFrio - nivelEnfriamiento) * 0.015;
+
+      flujosFrios.forEach(f => {
+        if (!f.puntos.visible) return;
+        const pos = f.puntos.geometry.attributes.position.array;
+        for (let i = 0; i < f.velocidades.length; i++) {
+          pos[i * 3]     += f.dirX * f.velocidades[i];
+          pos[i * 3 + 1] -= 0.004;
+          pos[i * 3 + 2] += f.dirZ * f.velocidades[i];
+          const dist = Math.hypot(pos[i * 3] - f.inicioX, pos[i * 3 + 2] - f.inicioZ);
+          if (dist > f.alcance) {
+            pos[i * 3]     = f.inicioX + (f.dirX === 0 ? (Math.random() - 0.5) * f.el.largo * 0.85 : 0);
+            pos[i * 3 + 1] = f.baseY + f.el.alto * 0.22 + (Math.random() - 0.5) * 0.55;
+            pos[i * 3 + 2] = f.inicioZ + (f.dirZ === 0 ? (Math.random() - 0.5) * f.el.ancho * 0.85 : 0);
+          }
+        }
+        f.puntos.geometry.attributes.position.needsUpdate = true;
+      });
+
+      flujosCalientes.forEach(c => {
+        if (!c.puntos.visible) return;
+        const pos = c.puntos.geometry.attributes.position.array;
+        const col = c.puntos.geometry.attributes.color.array;
+        const maxAltura = c.esVFD ? 1.35 : 0.95;
+
+        for (let i = 0; i < c.velocidades.length; i++) {
+          pos[i * 3 + 1] += c.velocidades[i];
+          const alturaRel = (pos[i * 3 + 1] - c.baseY) / maxAltura;
+          const factorFrio = Math.min(1, alturaRel * nivelEnfriamiento * 1.35);
+          col[i * 3]     = 1.0 * (1 - factorFrio) + 0.20 * factorFrio;
+          col[i * 3 + 1] = 0.22 * (1 - factorFrio) + 0.82 * factorFrio;
+          col[i * 3 + 2] = 0.05 * (1 - factorFrio) + 1.00 * factorFrio;
+
+          if (alturaRel > 1.0) {
+            pos[i * 3]     = c.el.x + (Math.random() - 0.5) * c.el.largo * 0.8;
+            pos[i * 3 + 1] = c.baseY;
+            pos[i * 3 + 2] = c.el.z + (Math.random() - 0.5) * c.el.ancho * 0.8;
+          }
+        }
+        c.puntos.geometry.attributes.position.needsUpdate = true;
+        c.puntos.geometry.attributes.color.needsUpdate = true;
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = (performance.now() - tiempoInicio) / 1000.0;
+      const tiempoPorElemento = DURACION_MONTAJE / Math.max(1, meshes.length);
+
+      let ultimoActivo = null;
+      meshes.forEach((m, idx) => {
+        const tInicio = idx * tiempoPorElemento;
+        if (t >= tInicio) {
+          m.visible = true;
+          const p = Math.min(1, (t - tInicio) / tiempoPorElemento);
+          if (m.userData.el.tipo === "bandeja" || m.userData.el.tipo === "conduit") m.scale.set(p, 1, 1);
+          else m.scale.set(1, p, 1);
+          if (m.userData.luz) m.userData.luz.intensity = p * 2.2;
+          if (p >= 1 && m.userData.flujo) m.userData.flujo.visible = true;
+          if (p >= 1 && m.userData.calor) m.userData.calor.visible = true;
+          if (p < 1) ultimoActivo = m.userData.el;
+        }
+      });
+
+      if (ultimoActivo) {
+        textoActual = nombresFase[ultimoActivo.fase] + " — " + ultimoActivo.nombre;
+      } else if (t >= DURACION_MONTAJE) {
+        textoActual = "✅ Montaje completo — Iluminación y HVAC activos";
+      }
+      document.getElementById("fase-txt").innerText = textoActual;
+
+      actualizarParticulas();
+      controls.update();
+      renderer.render(scene, camera);
+
+      if (grabando) {
+        dibujarOverlayEnVideo(t / DURACION_TOTAL);
+        if (t >= DURACION_TOTAL) mediaRecorder.stop();
+      }
+    }
+    animate();
+  </script>
+</body>
+</html>
